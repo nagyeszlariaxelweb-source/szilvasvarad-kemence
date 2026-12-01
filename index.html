@@ -59,6 +59,7 @@
   const todayStr = () => ymd(new Date());
   const validDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && ymd(parseYmd(s)) === s;
   const ft = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' Ft';
+  const STATIC = !!window.SITE_STATIC;   // GitHub Pages: csak árlista és árkalkuláció, foglalás/naptár nincs
   const err = (status, error) => Object.assign(new Error(error), { status });
 
   const APTS = [
@@ -168,6 +169,8 @@
     const url = new URL(path, 'http://demo.local');
     const body = opts && opts.body ? JSON.parse(opts.body) : {};
     const p = url.pathname, m = (opts && opts.method) || 'GET';
+    if (STATIC && p === '/api/config') return { mode: 'static', methods: [], hold_minutes: 0, deposit_rate: 0.3 };
+    if (STATIC && p !== '/api/apartments' && p !== '/api/quote') throw err(404, 'Ez a funkció a statikus oldalon nem érhető el.');
     if (p === '/api/config') return { mode: 'sandbox', card_provider: 'sandbox', methods: ['card', 'deposit_30', 'szep_card'], hold_minutes: 15, deposit_rate: 0.3 };
     if (p === '/api/apartments') return APTS;
     if (p === '/api/quote' && m === 'POST') return quote(body);
@@ -212,7 +215,7 @@
 </script>
 <script>
   /* Képforrás: a bemutató változatban window.IMG (base64), a szerveres változatban /kepek/*.jpg */
-  window.IMG_SRC = function (f) { return (window.IMG && window.IMG[f]) || ('/kepek/' + f + '.jpg'); };
+  window.IMG_SRC = function (f) { return (window.IMG && window.IMG[f]) || ('kepek/' + f + '.jpg'); };
   var FALLBACK_SVG = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="#1E3A2F"/><text x="400" y="310" text-anchor="middle" font-family="Georgia" font-style="italic" font-size="30" fill="#FAF8F5">Szilvásváradi Kemencés Apartmanok</text></svg>');
   /* Képhiba esetén: 1. a ház külső fotója, 2. beépített SVG – soha nincs üres képhely */
   function imgFallback(img) { if (!img.dataset.fb) { img.dataset.fb = '1'; img.src = window.IMG_SRC('kep_01'); } else { img.onerror = null; img.src = FALLBACK_SVG; } }
@@ -275,6 +278,9 @@
   .legal th { background: #F4EFE7; color: #1E3A2F; }
   .legal a { color: #1E3A2F; text-decoration: underline; }
   .pill { display: inline-flex; align-items: center; gap: .45rem; padding: .4rem .8rem; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid rgba(30,58,47,.1); background: #fff; color: #374151; }
+  /* Üzemmód: szerveres (élő foglalás) vagy statikus (GitHub Pages – ajánlatkérés) */
+  html:not(.static) [data-mode="static"] { display: none !important; }
+  html.static [data-mode="server"] { display: none !important; }
   @media print { body * { visibility: hidden !important; } #confirmPrint, #confirmPrint * { visibility: visible !important; } #confirmPrint { position: absolute; inset: 0 auto auto 0; width: 100%; } .no-print { display: none !important; } }
 </style>
 </head>
@@ -300,7 +306,7 @@
     </nav>
     <div class="flex items-center gap-3">
       <a href="tel:+36306989110" class="nav-link hidden xl:flex items-center gap-2 font-semibold text-sm"><i class="fa-solid fa-phone text-gold text-xs"></i> +36 30 698 9110</a>
-      <a href="#kereses" class="hidden sm:inline-flex items-center gap-2 bg-terra hover:bg-terra-600 text-white font-semibold text-sm px-5 py-2.5 rounded-full shadow-lg shadow-terra/30 transition hover:-translate-y-0.5">Azonnali foglalás <i class="fa-solid fa-arrow-right text-xs"></i></a>
+      <a href="#kereses" class="hidden sm:inline-flex items-center gap-2 bg-terra hover:bg-terra-600 text-white font-semibold text-sm px-5 py-2.5 rounded-full shadow-lg shadow-terra/30 transition hover:-translate-y-0.5"><span data-mode="server">Azonnali foglalás</span><span data-mode="static">Ajánlatkérés</span> <i class="fa-solid fa-arrow-right text-xs"></i></a>
       <button id="menuBtn" class="nav-link xl:hidden w-11 h-11 grid place-items-center rounded-full text-lg" aria-label="Menü" aria-expanded="false"><i class="fa-solid fa-bars-staggered"></i></button>
     </div>
   </div>
@@ -312,7 +318,7 @@
     <a href="#kapcsolat" class="block px-4 py-3 rounded-2xl hover:bg-white font-medium">Kapcsolat</a>
     <div class="grid grid-cols-2 gap-2 mt-2">
       <a href="tel:+36306989110" class="flex items-center justify-center gap-2 border border-forest/15 text-forest font-semibold py-3 rounded-2xl"><i class="fa-solid fa-phone"></i> Hívás</a>
-      <a href="#kereses" class="flex items-center justify-center gap-2 bg-terra text-white font-semibold py-3 rounded-2xl">Foglalás</a>
+      <a href="#kereses" class="flex items-center justify-center gap-2 bg-terra text-white font-semibold py-3 rounded-2xl"><span data-mode="server">Foglalás</span><span data-mode="static">Ajánlatkérés</span></a>
     </div>
   </div>
 </header>
@@ -335,7 +341,7 @@
       <h1 class="rise rise-2 font-serif text-white text-[44px] leading-[1.02] sm:text-6xl lg:text-7xl xl:text-[80px] font-normal mt-4 tracking-tight">
         Ahol a <em class="text-gold">kemence melege</em><br class="hidden sm:block"> és a Bükk <em>nyugalma</em> találkozik
       </h1>
-      <p class="rise rise-3 mt-7 text-white/80 text-lg sm:text-xl max-w-xl leading-relaxed font-light">Foglalj közvetlenül, foglalási díj és közvetítői jutalék nélkül – azonnali online fizetéssel és visszaigazolással, ajánlatkérés nélkül.</p>
+      <p class="rise rise-3 mt-7 text-white/80 text-lg sm:text-xl max-w-xl leading-relaxed font-light"><span data-mode="server">Foglalj közvetlenül, foglalási díj és közvetítői jutalék nélkül – azonnali online fizetéssel és visszaigazolással, ajánlatkérés nélkül.</span><span data-mode="static">Foglalj közvetlenül, foglalási díj és közvetítői jutalék nélkül – egyenesen a házigazdáktól, személyes visszaigazolással.</span></p>
       <div class="rise rise-4 mt-8 flex flex-wrap gap-3">
         <a href="#apartmanok" class="inline-flex items-center gap-2 bg-white text-forest font-semibold px-6 py-3.5 rounded-full hover:bg-gold hover:text-white transition">Apartmanok felfedezése</a>
         <button data-lb-open="0" class="inline-flex items-center gap-2 glass text-white font-semibold px-6 py-3.5 rounded-full hover:bg-white/20 transition"><i class="fa-regular fa-images"></i> Valódi fotók</button>
@@ -383,13 +389,13 @@
             <button type="button" id="guestDone" class="w-full mt-3 bg-forest text-white font-semibold py-2.5 rounded-2xl">Kész</button>
           </div>
         </div>
-        <button type="submit" class="col-span-2 lg:col-span-1 bg-terra hover:bg-terra-600 text-white font-semibold rounded-[20px] px-7 py-4 shadow-lg shadow-terra/40 transition flex items-center justify-center gap-2.5"><i class="fa-solid fa-magnifying-glass text-sm"></i> Szabad helyek és árak</button>
+        <button type="submit" class="col-span-2 lg:col-span-1 bg-terra hover:bg-terra-600 text-white font-semibold rounded-[20px] px-7 py-4 shadow-lg shadow-terra/40 transition flex items-center justify-center gap-2.5"><i class="fa-solid fa-magnifying-glass text-sm"></i> <span data-mode="server">Szabad helyek és árak</span><span data-mode="static">Árak és ajánlatkérés</span></button>
       </div>
     </form>
     <div class="flex flex-wrap items-center gap-x-6 gap-y-2 mt-4 px-2 text-[13px] text-white/75">
       <span><i class="fa-solid fa-check text-gold mr-1.5"></i>0% jutalék</span>
-      <span><i class="fa-solid fa-check text-gold mr-1.5"></i>Azonnali visszaigazolás</span>
-      <span><i class="fa-solid fa-check text-gold mr-1.5"></i>Élő naptár Booking.com- és Szallas.hu-szinkronnal</span>
+      <span><i class="fa-solid fa-check text-gold mr-1.5"></i><span data-mode="server">Azonnali visszaigazolás</span><span data-mode="static">Személyes visszaigazolás</span></span>
+      <span><i class="fa-solid fa-check text-gold mr-1.5"></i><span data-mode="server">Élő naptár Booking.com- és Szallas.hu-szinkronnal</span><span data-mode="static">Közvetlen kapcsolat a házigazdákkal</span></span>
     </div>
   </div>
 </section>
@@ -419,8 +425,8 @@
     </div>
     <div class="grid sm:grid-cols-2 gap-px bg-forest/10 rounded-[28px] overflow-hidden border border-forest/10 reveal reveal-d1">
       <div class="bg-sand p-8 sm:p-9"><p class="font-serif italic text-gold text-3xl">01</p><h3 class="font-serif text-2xl text-forest mt-4">0% jutalék</h3><p class="text-gray-600 mt-2.5 leading-relaxed text-[15px]">Közvetlenül nálunk nincs foglalási díj és közvetítői jutalék – ezt a közvetlen árainkban érvényesítjük.</p></div>
-      <div class="bg-sand p-8 sm:p-9"><p class="font-serif italic text-gold text-3xl">02</p><h3 class="font-serif text-2xl text-forest mt-4">Azonnali foglalás</h3><p class="text-gray-600 mt-2.5 leading-relaxed text-[15px]">Élő naptár, biztonságos online fizetés és azonnali e-mailes visszaigazolás – ajánlatkérés nélkül.</p></div>
-      <div class="bg-sand p-8 sm:p-9"><p class="font-serif italic text-gold text-3xl">03</p><h3 class="font-serif text-2xl text-forest mt-4">Rugalmas fizetés</h3><p class="text-gray-600 mt-2.5 leading-relaxed text-[15px]">Bankkártya, SZÉP-kártya vagy 30% előleg – a maradék érkezéskor SZÉP-kártyával is fizethető.</p></div>
+      <div class="bg-sand p-8 sm:p-9"><p class="font-serif italic text-gold text-3xl">02</p><h3 class="font-serif text-2xl text-forest mt-4"><span data-mode="server">Azonnali foglalás</span><span data-mode="static">Gyors ajánlatkérés</span></h3><p class="text-gray-600 mt-2.5 leading-relaxed text-[15px]"><span data-mode="server">Élő naptár, biztonságos online fizetés és azonnali e-mailes visszaigazolás – ajánlatkérés nélkül.</span><span data-mode="static">Add meg a dátumokat és a létszámot – a szabad időpontot és a pontos végösszeget személyesen, e-mailben visszaigazoljuk.</span></p></div>
+      <div class="bg-sand p-8 sm:p-9"><p class="font-serif italic text-gold text-3xl">03</p><h3 class="font-serif text-2xl text-forest mt-4">Rugalmas fizetés</h3><p class="text-gray-600 mt-2.5 leading-relaxed text-[15px]"><span data-mode="server">Bankkártya, SZÉP-kártya vagy 30% előleg – a maradék érkezéskor SZÉP-kártyával is fizethető.</span><span data-mode="static">Előleg, a fennmaradó összeg érkezéskor – OTP, MBH és K&amp;H SZÉP-kártyával is fizethető.</span></p></div>
       <div class="bg-sand p-8 sm:p-9"><p class="font-serif italic text-gold text-3xl">04</p><h3 class="font-serif text-2xl text-forest mt-4">Kemence és kert</h3><p class="text-gray-600 mt-2.5 leading-relaxed text-[15px]">Búbos kemence, bográcsozó és tágas kert – kedvenced is jöhet (20 kg-ig).</p></div>
     </div>
   </div>
@@ -431,9 +437,9 @@
   <div class="max-w-[1320px] mx-auto px-5 sm:px-8">
     <div class="flex flex-col md:flex-row md:items-end justify-between gap-8 reveal">
       <div class="max-w-2xl">
-        <p class="eyebrow text-terra">Apartmanok · élő foglalás</p>
+        <p class="eyebrow text-terra"><span data-mode="server">Apartmanok · élő foglalás</span><span data-mode="static">Apartmanok · közvetlen ajánlat</span></p>
         <h2 class="font-serif text-4xl sm:text-5xl lg:text-[58px] leading-[1.06] text-forest mt-6">Három otthon, <em>egy ház</em> – akár 16 főnek</h2>
-        <p class="text-gray-600 mt-6 text-lg leading-relaxed">Apartmanonként vagy a teljes házat egyben is foglalhatod. Lapozz a fotók között, nézd meg az alaprajzot, és foglalj azonnal.</p>
+        <p class="text-gray-600 mt-6 text-lg leading-relaxed">Apartmanonként vagy a teljes házat egyben is foglalhatod. Lapozz a fotók között, nézd meg az alaprajzot, és <span data-mode="server">foglalj azonnal.</span><span data-mode="static">kérj ajánlatot.</span></p>
       </div>
       <div id="searchSummary" class="hidden glass-light rounded-3xl px-6 py-5 text-sm shadow-card"></div>
     </div>
@@ -511,8 +517,8 @@
     </div>
     <div class="mt-8 space-y-3 reveal" id="faqList">
       <details class="rounded-[22px] border border-forest/10 bg-white/60 transition" open><summary class="flex items-center justify-between gap-4 cursor-pointer p-6 font-serif text-xl text-forest">Mikor van a be- és kijelentkezés?<span class="faq-icon w-9 h-9 shrink-0 rounded-full border border-forest/15 grid place-items-center transition"><i class="fa-solid fa-plus text-xs"></i></span></summary><div class="px-6 pb-6 text-gray-600 leading-relaxed">Bejelentkezés <strong>14:00 és 18:00 között</strong>, kijelentkezés <strong>8:00 és 10:00 között</strong>. Foglaláskor add meg a várható érkezési idődet; ha később érkeznél, jelezd előre telefonon.</div></details>
-      <details class="rounded-[22px] border border-forest/10 bg-white/60 transition"><summary class="flex items-center justify-between gap-4 cursor-pointer p-6 font-serif text-xl text-forest">Hogyan működik az azonnali foglalás?<span class="faq-icon w-9 h-9 shrink-0 rounded-full border border-forest/15 grid place-items-center transition"><i class="fa-solid fa-plus text-xs"></i></span></summary><div class="px-6 pb-6 text-gray-600 leading-relaxed">Válaszd ki a dátumokat és a létszámot: a naptár élőben mutatja a szabad napokat (a Booking.com és a Szallas.hu foglalásait is). A foglalás 3 lépés: extrák, adataid, majd a biztonságos fizetési oldal. A fizetés alatt 15 percre zároljuk neked az időpontot, sikeres fizetés után azonnal megkapod a visszaigazolást e-mailben.</div></details>
-      <details class="rounded-[22px] border border-forest/10 bg-white/60 transition"><summary class="flex items-center justify-between gap-4 cursor-pointer p-6 font-serif text-xl text-forest">Milyen SZÉP-kártyát fogadtok el?<span class="faq-icon w-9 h-9 shrink-0 rounded-full border border-forest/15 grid place-items-center transition"><i class="fa-solid fa-plus text-xs"></i></span></summary><div class="px-6 pb-6 text-gray-600 leading-relaxed">OTP, MBH és K&amp;H SZÉP-kártyát. Ha online épp nem érhető el a SZÉP-kártyás fizetés, válaszd a 30% előleges fizetést bankkártyával – a fennmaradó összeget érkezéskor SZÉP-kártyával is rendezheted.</div></details>
+      <details class="rounded-[22px] border border-forest/10 bg-white/60 transition"><summary class="flex items-center justify-between gap-4 cursor-pointer p-6 font-serif text-xl text-forest"><span data-mode="server">Hogyan működik az azonnali foglalás?</span><span data-mode="static">Hogyan foglalhatok?</span><span class="faq-icon w-9 h-9 shrink-0 rounded-full border border-forest/15 grid place-items-center transition"><i class="fa-solid fa-plus text-xs"></i></span></summary><div class="px-6 pb-6 text-gray-600 leading-relaxed"><span data-mode="server">Válaszd ki a dátumokat és a létszámot: a naptár élőben mutatja a szabad napokat (a Booking.com és a Szallas.hu foglalásait is). A foglalás 3 lépés: extrák, adataid, majd a biztonságos fizetési oldal. A fizetés alatt 15 percre zároljuk neked az időpontot, sikeres fizetés után azonnal megkapod a visszaigazolást e-mailben.</span><span data-mode="static">Válaszd ki a dátumokat és a létszámot, majd küldd el az ajánlatkérést – vagy hívj minket: +36 30 698 9110. A szabad időpontot és a végösszeget e-mailben visszaigazoljuk; a foglalás a visszaigazolással <span class="ph">[KITÖLTENDŐ: és az előleg beérkezésével]</span> válik véglegessé. Az ajánlatkérés fizetési kötelezettséggel nem jár.</span></div></details>
+      <details class="rounded-[22px] border border-forest/10 bg-white/60 transition"><summary class="flex items-center justify-between gap-4 cursor-pointer p-6 font-serif text-xl text-forest">Milyen SZÉP-kártyát fogadtok el?<span class="faq-icon w-9 h-9 shrink-0 rounded-full border border-forest/15 grid place-items-center transition"><i class="fa-solid fa-plus text-xs"></i></span></summary><div class="px-6 pb-6 text-gray-600 leading-relaxed"><span data-mode="server">OTP, MBH és K&amp;H SZÉP-kártyát. Ha online épp nem érhető el a SZÉP-kártyás fizetés, válaszd a 30% előleges fizetést bankkártyával – a fennmaradó összeget érkezéskor SZÉP-kártyával is rendezheted.</span><span data-mode="static">OTP, MBH és K&amp;H SZÉP-kártyát – a fennmaradó összeget érkezéskor a helyszínen SZÉP-kártyával is rendezheted.</span></div></details>
       <details class="rounded-[22px] border border-forest/10 bg-white/60 transition"><summary class="flex items-center justify-between gap-4 cursor-pointer p-6 font-serif text-xl text-forest">Van parkoló?<span class="faq-icon w-9 h-9 shrink-0 rounded-full border border-forest/15 grid place-items-center transition"><i class="fa-solid fa-plus text-xs"></i></span></summary><div class="px-6 pb-6 text-gray-600 leading-relaxed">Igen, ingyenes magánparkoló áll rendelkezésre a szálláshelyen.</div></details>
       <details class="rounded-[22px] border border-forest/10 bg-white/60 transition"><summary class="flex items-center justify-between gap-4 cursor-pointer p-6 font-serif text-xl text-forest">Hozhatom a kutyámat? Van babaágy, pótágy, klíma?<span class="faq-icon w-9 h-9 shrink-0 rounded-full border border-forest/15 grid place-items-center transition"><i class="fa-solid fa-plus text-xs"></i></span></summary><div class="px-6 pb-6 text-gray-600 leading-relaxed">Kutyát 20 kg-ig fogadunk, apartmanonként 1 állatot, 3.000 Ft/éj felárral (macskát, madarat, rágcsálót csak akkor, ha az apartmanban nem hagyja el a hordozóját). Babaágyat kérésre ingyen biztosítunk. A Prémium Lakosztályban a nappali kanapéja 2 fős pótágyként is használható. A Prémium és a Romantik apartmanban van légkondicionálás (3.000 Ft/éj); a Silver Park Apartmanban nincs.</div></details>
       <details class="rounded-[22px] border border-forest/10 bg-white/60 transition"><summary class="flex items-center justify-between gap-4 cursor-pointer p-6 font-serif text-xl text-forest">Milyen lemondási feltételek vannak?<span class="faq-icon w-9 h-9 shrink-0 rounded-full border border-forest/15 grid place-items-center transition"><i class="fa-solid fa-plus text-xs"></i></span></summary><div class="px-6 pb-6 text-gray-600 leading-relaxed">Érkezés előtt 14 napig díjmentesen lemondhatod a foglalást, a befizetett összeget visszautaljuk. 14 napon belüli lemondás esetén kérjük, hívj minket: +36 30 698 9110.</div></details>
@@ -559,7 +565,7 @@
       <div>
         <p class="font-serif text-3xl text-white">Szilvásváradi <em class="text-gold">Kemencés</em> Apartmanok</p>
         <p class="mt-5 max-w-md text-white/55 leading-relaxed">Igényes apartmanház a Szalajka-völgy közvetlen közelében, a település legszebb és legcsendesebb utcájában.</p>
-        <a href="#kereses" class="mt-7 inline-flex items-center gap-2 bg-terra hover:bg-terra-600 text-white font-semibold px-6 py-3 rounded-full">Azonnali foglalás <i class="fa-solid fa-arrow-right text-xs"></i></a>
+        <a href="#kereses" class="mt-7 inline-flex items-center gap-2 bg-terra hover:bg-terra-600 text-white font-semibold px-6 py-3 rounded-full"><span data-mode="server">Azonnali foglalás</span><span data-mode="static">Ajánlatkérés</span> <i class="fa-solid fa-arrow-right text-xs"></i></a>
       </div>
       <div><p class="text-white text-xs uppercase tracking-[.25em] font-bold mb-5">Navigáció</p><ul class="space-y-3 text-sm"><li><a href="#apartmanok" class="hover:text-gold">Apartmanok</a></li><li><a href="#elmeny" class="hover:text-gold">Kemencés élmény & galéria</a></li><li><a href="#kozelben" class="hover:text-gold">A közelben</a></li><li><a href="#gyik" class="hover:text-gold">Tudnivalók, GYIK</a></li></ul></div>
       <div><p class="text-white text-xs uppercase tracking-[.25em] font-bold mb-5">Elérhetőség</p><ul class="space-y-3 text-sm">
@@ -584,10 +590,10 @@
   <div id="perksPanel" class="hidden absolute bottom-full mb-3 left-0 w-80 glass-light shadow-soft rounded-3xl p-5 fade-in">
     <ul class="space-y-3.5 text-sm">
       <li class="flex gap-3"><span class="w-8 h-8 shrink-0 rounded-full bg-terra-50 text-terra grid place-items-center"><i class="fa-solid fa-percent text-xs"></i></span><div><p class="font-semibold text-forest">0% jutalék</p><p class="text-gray-500 text-xs">Nincs foglalási díj és közvetítői jutalék.</p></div></li>
-      <li class="flex gap-3"><span class="w-8 h-8 shrink-0 rounded-full bg-forest-50 text-forest grid place-items-center"><i class="fa-solid fa-bolt text-xs"></i></span><div><p class="font-semibold text-forest">Azonnali visszaigazolás</p><p class="text-gray-500 text-xs">Fizetés után azonnal e-mailben.</p></div></li>
-      <li class="flex gap-3"><span class="w-8 h-8 shrink-0 rounded-full bg-gold-50 text-gold-600 grid place-items-center"><i class="fa-solid fa-fire-flame-curved text-xs"></i></span><div><p class="font-semibold text-forest">Kemencés élmény</p><p class="text-gray-500 text-xs">Kemencés vacsoracsomag egy kattintással.</p></div></li>
+      <li class="flex gap-3"><span class="w-8 h-8 shrink-0 rounded-full bg-forest-50 text-forest grid place-items-center"><i class="fa-solid fa-bolt text-xs"></i></span><div><p class="font-semibold text-forest"><span data-mode="server">Azonnali visszaigazolás</span><span data-mode="static">Személyes visszaigazolás</span></p><p class="text-gray-500 text-xs"><span data-mode="server">Fizetés után azonnal e-mailben.</span><span data-mode="static">Az ajánlatkérésre e-mailben válaszolunk.</span></p></div></li>
+      <li class="flex gap-3"><span class="w-8 h-8 shrink-0 rounded-full bg-gold-50 text-gold-600 grid place-items-center"><i class="fa-solid fa-fire-flame-curved text-xs"></i></span><div><p class="font-semibold text-forest">Kemencés élmény</p><p class="text-gray-500 text-xs"><span data-mode="server">Kemencés vacsoracsomag egy kattintással.</span><span data-mode="static">Kemencés vacsoracsomag is kérhető.</span></p></div></li>
     </ul>
-    <a href="#kereses" class="mt-5 block text-center bg-terra text-white font-semibold py-2.5 rounded-full text-sm">Szabad helyek keresése</a>
+    <a href="#kereses" class="mt-5 block text-center bg-terra text-white font-semibold py-2.5 rounded-full text-sm"><span data-mode="server">Szabad helyek keresése</span><span data-mode="static">Árak és ajánlatkérés</span></a>
   </div>
 </div>
 
@@ -595,7 +601,7 @@
 <div id="mobileBar" class="md:hidden fixed bottom-3 inset-x-3 z-40 glass-light shadow-soft rounded-[22px] pl-5 pr-2 py-2 flex items-center gap-3 transition duration-500" style="padding-bottom:max(.5rem, env(safe-area-inset-bottom))">
   <div class="flex-1 min-w-0"><p id="mbTop" class="text-[10px] uppercase tracking-[.18em] text-gray-500 font-bold truncate">0% jutalék</p><p id="mbPrice" class="font-serif text-xl text-forest leading-tight truncate">—</p></div>
   <a href="tel:+36306989110" class="w-12 h-12 shrink-0 rounded-full border border-forest/15 text-forest grid place-items-center" aria-label="Hívás"><i class="fa-solid fa-phone"></i></a>
-  <button id="mbBook" class="shrink-0 bg-terra text-white font-semibold px-5 h-12 rounded-full shadow-lg shadow-terra/30">Foglalás</button>
+  <button id="mbBook" class="shrink-0 bg-terra text-white font-semibold px-5 h-12 rounded-full shadow-lg shadow-terra/30"><span data-mode="server">Foglalás</span><span data-mode="static">Ajánlat</span></button>
 </div>
 
 <!-- Lightbox -->
@@ -634,17 +640,17 @@
           <h2 id="legalTitle" class="font-serif text-3xl text-forest">Impresszum</h2>
           <p class="text-xs text-gray-500 mt-1">A 2001. évi CVIII. törvény (Eker. tv.) 4. §-a szerinti adatok</p>
           <table>
-            <tr><th>Szolgáltató neve</th><td><span class="ph">[Balázsné Jacsó Ágnes – egyéni vállalkozó / magánszálláshely-szolgáltató / cég neve – PONTOSÍTANDÓ]</span></td></tr>
-            <tr><th>Székhely / lakcím</th><td><span class="ph">[SZÉKHELY CÍME]</span></td></tr>
+            <tr><th>Szolgáltató neve</th><td><span class="ph">[KITÖLTENDŐ: Balázsné Jacsó Ágnes – egyéni vállalkozó / magánszálláshely-szolgáltató / cég neve – PONTOSÍTANDÓ]</span></td></tr>
+            <tr><th>Székhely / lakcím</th><td><span class="ph">[KITÖLTENDŐ: SZÉKHELY CÍME]</span></td></tr>
             <tr><th>Szálláshely címe</th><td>3348 Szilvásvárad, Park utca 21.</td></tr>
             <tr><th>Telefon</th><td><a href="tel:+36306989110">+36 30 698 9110</a></td></tr>
-            <tr><th>E-mail</th><td><span class="ph">[E-MAIL CÍM]</span></td></tr>
-            <tr><th>Adószám</th><td><span class="ph">[ADÓSZÁM]</span></td></tr>
-            <tr><th>Nyilvántartási szám / cégjegyzékszám</th><td><span class="ph">[EV-nyilvántartási szám vagy Cg. szám – ha van]</span></td></tr>
+            <tr><th>E-mail</th><td><span class="ph">[KITÖLTENDŐ: E-MAIL CÍM]</span></td></tr>
+            <tr><th>Adószám</th><td><span class="ph">[KITÖLTENDŐ: ADÓSZÁM]</span></td></tr>
+            <tr><th>Nyilvántartási szám / cégjegyzékszám</th><td><span class="ph">[KITÖLTENDŐ: EV-nyilvántartási szám vagy Cg. szám – ha van]</span></td></tr>
             <tr><th>NTAK regisztrációs szám</th><td>MA22043008</td></tr>
-            <tr><th>Szálláshely típusa</th><td><span class="ph">[magánszálláshely / egyéb szálláshely – PONTOSÍTANDÓ]</span></td></tr>
-            <tr><th>Nyilvántartásba vevő hatóság</th><td><span class="ph">[Szilvásvárad Nagyközség Jegyzője – ELLENŐRIZENDŐ]</span></td></tr>
-            <tr><th>Tárhelyszolgáltató</th><td><span class="ph">[TÁRHELYSZOLGÁLTATÓ NEVE, CÍME, E-MAIL CÍME – pl. a Railway vagy a VPS-szolgáltató adatai]</span></td></tr>
+            <tr><th>Szálláshely típusa</th><td><span class="ph">[KITÖLTENDŐ: magánszálláshely / egyéb szálláshely – PONTOSÍTANDÓ]</span></td></tr>
+            <tr><th>Nyilvántartásba vevő hatóság</th><td><span class="ph">[KITÖLTENDŐ: Szilvásvárad Nagyközség Jegyzője – ELLENŐRIZENDŐ]</span></td></tr>
+            <tr><th>Tárhelyszolgáltató</th><td><span data-mode="server"><span class="ph">[KITÖLTENDŐ: TÁRHELYSZOLGÁLTATÓ NEVE, CÍME, E-MAIL CÍME – pl. a Railway vagy a VPS-szolgáltató adatai]</span></span><span data-mode="static">GitHub, Inc., 88 Colin P Kelly Jr St, San Francisco, CA 94107, USA · elérhetőség: <a href="https://support.github.com" target="_blank" rel="noopener noreferrer">support.github.com</a></span></td></tr>
             <tr><th>Az oldal nyelve</th><td>magyar</td></tr>
           </table>
         </article>
@@ -652,41 +658,45 @@
         <!-- ---------- ADATKEZELÉSI TÁJÉKOZTATÓ (GDPR 13. cikk) ---------- -->
         <article data-legal="adatkezeles">
           <h2 class="font-serif text-3xl text-forest">Adatkezelési tájékoztató</h2>
-          <p class="text-xs text-gray-500 mt-1">Az (EU) 2016/679 rendelet (GDPR) 13. cikke és az Infotv. (2011. évi CXII. törvény) alapján · Hatályos: <span class="ph">[DÁTUM]</span></p>
+          <p class="text-xs text-gray-500 mt-1">Az (EU) 2016/679 rendelet (GDPR) 13. cikke és az Infotv. (2011. évi CXII. törvény) alapján · Hatályos: <span class="ph">[KITÖLTENDŐ: DÁTUM]</span></p>
 
           <h3>1. Az adatkezelő</h3>
-          <p><span class="ph">[Szolgáltató neve az Impresszum szerint]</span>, székhely: <span class="ph">[SZÉKHELY]</span>, e-mail: <span class="ph">[E-MAIL]</span>, telefon: +36 30 698 9110 (a továbbiakban: Adatkezelő). Adatvédelmi tisztviselő kijelölésére az Adatkezelő nem köteles.</p>
+          <p><span class="ph">[KITÖLTENDŐ: Szolgáltató neve az Impresszum szerint]</span>, székhely: <span class="ph">[KITÖLTENDŐ: SZÉKHELY]</span>, e-mail: <span class="ph">[KITÖLTENDŐ: E-MAIL]</span>, telefon: +36 30 698 9110 (a továbbiakban: Adatkezelő). Adatvédelmi tisztviselő kijelölésére az Adatkezelő nem köteles.</p>
 
           <h3>2. Kezelt adatok, célok, jogalapok és időtartamok</h3>
           <table>
             <tr><th>Adatkezelés</th><th>Kezelt adatok</th><th>Jogalap</th><th>Időtartam</th></tr>
-            <tr><td>Online foglalás, a szálláshely-szolgáltatási szerződés teljesítése</td><td>név, e-mail, telefonszám, számlázási cím, érkezés/távozás, létszám, várható érkezési idő, megjegyzés, extrák, fizetési mód és állapot</td><td>GDPR 6. cikk (1) b) – szerződés teljesítése</td><td>a szerződés teljesítésétől számított 5 év (Ptk. 6:22. § általános elévülés), ezt követően automatikusan töröljük</td></tr>
-            <tr><td>Az ÁSZF és a tájékoztató elfogadásának igazolása</td><td>az elfogadás időpontja, a dokumentumok verziója, foglalási azonosító</td><td>GDPR 6. cikk (1) c) és f) – a szerződéskötés és a tájékoztatás igazolása</td><td>a foglalási adatokkal együtt, 5 év</td></tr>
-            <tr><td>Félbehagyott (ki nem fizetett) foglalási kísérlet</td><td>a foglalási űrlapon megadott adatok</td><td>GDPR 6. cikk (1) b) – szerződéskötést megelőző lépések</td><td>30 nap, ezt követően automatikusan töröljük</td></tr>
+            <tr data-mode="static"><td>Ajánlatkérés (ajánlatkérő űrlap, e-mail, telefon)</td><td>név, e-mail cím, telefonszám (nem kötelező), érkezés/távozás, létszám, választott szállás, az üzenet tartalma</td><td>GDPR 6. cikk (1) b) – szerződéskötést megelőző lépések az érintett kérésére</td><td>a megkeresés lezárásától számított 1 év; foglalás esetén a foglalás szerinti ideig</td></tr>
+            <tr><td><span data-mode="server">Online foglalás, a szálláshely-szolgáltatási szerződés teljesítése</span><span data-mode="static">Foglalás, a szálláshely-szolgáltatási szerződés teljesítése</span></td><td>név, e-mail, telefonszám, számlázási cím, érkezés/távozás, létszám, várható érkezési idő, megjegyzés, extrák, fizetési mód és állapot</td><td>GDPR 6. cikk (1) b) – szerződés teljesítése</td><td>a szerződés teljesítésétől számított 5 év (Ptk. 6:22. § általános elévülés), ezt követően automatikusan töröljük</td></tr>
+            <tr data-mode="server"><td>Az ÁSZF és a tájékoztató elfogadásának igazolása</td><td>az elfogadás időpontja, a dokumentumok verziója, foglalási azonosító</td><td>GDPR 6. cikk (1) c) és f) – a szerződéskötés és a tájékoztatás igazolása</td><td>a foglalási adatokkal együtt, 5 év</td></tr>
+            <tr data-mode="server"><td>Félbehagyott (ki nem fizetett) foglalási kísérlet</td><td>a foglalási űrlapon megadott adatok</td><td>GDPR 6. cikk (1) b) – szerződéskötést megelőző lépések</td><td>30 nap, ezt követően automatikusan töröljük</td></tr>
             <tr><td>Számlázás, könyvvitel</td><td>név, számlázási cím, összeg, a számla adatai</td><td>GDPR 6. cikk (1) c) – jogi kötelezettség</td><td>8 év (2000. évi C. törvény 169. §)</td></tr>
             <tr><td>Vendégnyilvántartás érkezéskor</td><td>a turisztikai törvényben előírt adatok (pl. név, okmányazonosító) – a szálláshely-kezelő szoftverben és a VIZA tárhelyen, nem a weboldalon</td><td>GDPR 6. cikk (1) c) – 2016. évi CLVI. törvény 9/H. §</td><td>a törvényben előírt ideig</td></tr>
-            <tr><td>Telefonos / e-mailes megkeresés, ajánlat</td><td>név, elérhetőség, az üzenet tartalma</td><td>GDPR 6. cikk (1) b) – szerződéskötést megelőző lépések</td><td>a megkeresés lezárásától 1 év, foglalás esetén a foglalás szerinti ideig</td></tr>
-            <tr><td>Weboldal biztonságos működése (szervernapló)</td><td>IP-cím, időpont, megtekintett oldal, böngésző típusa</td><td>GDPR 6. cikk (1) f) – jogos érdek (informatikai biztonság)</td><td><span class="ph">[30 nap – a tárhely beállítása szerint ELLENŐRIZENDŐ]</span></td></tr>
+            <tr data-mode="server"><td>Telefonos / e-mailes megkeresés, ajánlat</td><td>név, elérhetőség, az üzenet tartalma</td><td>GDPR 6. cikk (1) b) – szerződéskötést megelőző lépések</td><td>a megkeresés lezárásától 1 év, foglalás esetén a foglalás szerinti ideig</td></tr>
+            <tr><td>Weboldal biztonságos működése (szervernapló)</td><td>IP-cím, időpont, megtekintett oldal, böngésző típusa</td><td>GDPR 6. cikk (1) f) – jogos érdek (informatikai biztonság)</td><td><span data-mode="server"><span class="ph">[KITÖLTENDŐ: 30 nap – a tárhely beállítása szerint ELLENŐRIZENDŐ]</span></span><span data-mode="static">a tárhelyszolgáltató (GitHub) saját szabályai szerint</span></td></tr>
             <tr><td>Google Térkép betöltése</td><td>IP-cím, böngészőadatok, Google-sütik</td><td>GDPR 6. cikk (1) a) – hozzájárulás (Eht. 155. § (4))</td><td>a hozzájárulás visszavonásáig</td></tr>
           </table>
-          <p>A bankkártya- és SZÉP-kártya-adatokat az Adatkezelő nem ismeri meg és nem tárolja: azokat kizárólag a fizetési szolgáltató kezeli.</p>
+          <p data-mode="server">A bankkártya- és SZÉP-kártya-adatokat az Adatkezelő nem ismeri meg és nem tárolja: azokat kizárólag a fizetési szolgáltató kezeli.</p>
+          <p data-mode="static"><strong>Az ajánlatkérő űrlap működése:</strong> az űrlap a megadott adatokat nem tárolja és nem küldi el a weboldal szerverére. A „Küldés” gomb a látogató saját levelezőprogramjában nyit meg egy előre kitöltött e-mailt, amelyet a látogató maga küld el az Adatkezelő e-mail címére. Az adatkezelés az e-mail beérkezésével kezdődik. A weboldalon online fizetés nincs, bankkártyaadatot nem kérünk.</p>
 
           <h3>3. Címzettek, adatfeldolgozók</h3>
           <ul>
-            <li><strong>Tárhelyszolgáltató:</strong> <span class="ph">[NÉV, CÍM]</span> – a weboldal és az adatbázis tárolása (adatfeldolgozó).</li>
-            <li><strong>E-mail-küldő szolgáltató:</strong> <span class="ph">[pl. Resend – a szolgáltató neve, címe]</span> – visszaigazoló levelek kézbesítése (adatfeldolgozó).</li>
-            <li><strong>Fizetési szolgáltató</strong> (önálló adatkezelő a fizetés során): <span class="ph">[Stripe Payments Europe, Limited, 1 Grand Canal Street Lower, Dublin, Írország / Barion Payment Zrt., 1117 Budapest, Irinyi József u. 4–20. – a ténylegesen használt szolgáltató ELLENŐRIZENDŐ]</span>. Részére a foglalás azonosítója, összege és a vendég e-mail címe kerül átadásra.</li>
+            <li data-mode="server"><strong>Tárhelyszolgáltató:</strong> <span class="ph">[KITÖLTENDŐ: NÉV, CÍM]</span> – a weboldal és az adatbázis tárolása (adatfeldolgozó).</li>
+            <li data-mode="static"><strong>Tárhelyszolgáltató:</strong> GitHub, Inc. (88 Colin P Kelly Jr St, San Francisco, CA 94107, USA) – a weboldal tárolása (GitHub Pages). A weboldal megnyitásakor a GitHub technikailag megkapja és biztonsági célból naplózhatja a látogató IP-címét. Az USA-ba történő adattovábbítás az EU–USA adatvédelmi keretrendszer (DPF) alapján történik. Részletek: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">GitHub adatvédelmi nyilatkozat</a>.</li>
+            <li data-mode="static"><strong>Levelezési szolgáltató:</strong> <span class="ph">[KITÖLTENDŐ: az Adatkezelő e-mail szolgáltatója, pl. Google Ireland Limited (Gmail), Gordon House, Barrow Street, Dublin 4, Írország]</span> – a beérkező ajánlatkérések és a levelezés tárolása (adatfeldolgozó).</li>
+            <li data-mode="server"><strong>E-mail-küldő szolgáltató:</strong> <span class="ph">[KITÖLTENDŐ: pl. Resend – a szolgáltató neve, címe]</span> – visszaigazoló levelek kézbesítése (adatfeldolgozó).</li>
+            <li data-mode="server"><strong>Fizetési szolgáltató</strong> (önálló adatkezelő a fizetés során): <span class="ph">[KITÖLTENDŐ: Stripe Payments Europe, Limited, 1 Grand Canal Street Lower, Dublin, Írország / Barion Payment Zrt., 1117 Budapest, Irinyi József u. 4–20. – a ténylegesen használt szolgáltató ELLENŐRIZENDŐ]</span>. Részére a foglalás azonosítója, összege és a vendég e-mail címe kerül átadásra.</li>
             <li><strong>Google Ireland Limited</strong> (Gordon House, Barrow Street, Dublin 4, Írország) – Google Térkép, kizárólag hozzájárulás esetén.</li>
-            <li><strong>Betűtípus- és tartalomkiszolgálók (CDN):</strong> BunnyWay d.o.o. (Szlovénia, Bunny Fonts), Cloudflare, Inc. (cdnjs – ikonok), Tailwind Labs, Inc. (stíluskönyvtár). Az oldal betöltésekor ezek a szolgáltatók technikailag megkapják a látogató IP-címét. Az USA-beli szolgáltatók esetén az adattovábbítás az EU–USA adatvédelmi keretrendszer (DPF) alapján történik. <span class="ph">[ÉLESÍTÉS ELŐTT javasolt: ezeket helyi kiszolgálásra cserélni]</span></li>
-            <li><strong>Booking.com, Szallas.hu:</strong> a naptárszinkron során kizárólag a foglalt dátumok kerülnek átadásra, személyes adat nem.</li>
+            <li><strong>Betűtípus- és tartalomkiszolgálók (CDN):</strong> BunnyWay d.o.o. (Szlovénia, Bunny Fonts), Cloudflare, Inc. (cdnjs – ikonok), Tailwind Labs, Inc. (stíluskönyvtár). Az oldal betöltésekor ezek a szolgáltatók technikailag megkapják a látogató IP-címét. Az USA-beli szolgáltatók esetén az adattovábbítás az EU–USA adatvédelmi keretrendszer (DPF) alapján történik. <span class="ph">[KITÖLTENDŐ: ÉLESÍTÉS ELŐTT javasolt: ezeket helyi kiszolgálásra cserélni]</span></li>
+            <li data-mode="server"><strong>Booking.com, Szallas.hu:</strong> a naptárszinkron során kizárólag a foglalt dátumok kerülnek átadásra, személyes adat nem.</li>
             <li>Hatóságok (pl. NAV, rendőrség) részére jogszabályi kötelezettség alapján.</li>
           </ul>
 
           <h3>4. Sütik és helyi tárolás</h3>
-          <p>A weboldal követő, statisztikai vagy marketing sütit <strong>nem</strong> használ. Működéshez szükséges tárolás: a süti-döntés mentése a böngésző helyi tárolójában (localStorage), valamint a tulajdonosi felület belépési munkamenet-sütije. A Google Térkép csak a látogató kifejezett hozzájárulása után töltődik be; a hozzájárulás a láblécben található „Süti-beállítások” gombbal bármikor visszavonható.</p>
+          <p>A weboldal követő, statisztikai vagy marketing sütit <strong>nem</strong> használ. Működéshez szükséges tárolás: a süti-döntés mentése a böngésző helyi tárolójában (localStorage)<span data-mode="server">, valamint a tulajdonosi felület belépési munkamenet-sütije</span>. A Google Térkép csak a látogató kifejezett hozzájárulása után töltődik be; a hozzájárulás a láblécben található „Süti-beállítások” gombbal bármikor visszavonható.</p>
 
           <h3>5. Adatbiztonság</h3>
-          <p>Az adatokat titkosított (HTTPS) kapcsolaton továbbítjuk, a tulajdonosi felület jelszóval védett, az adatbázishoz csak az Adatkezelő fér hozzá.</p>
+          <p><span data-mode="server">Az adatokat titkosított (HTTPS) kapcsolaton továbbítjuk, a tulajdonosi felület jelszóval védett, az adatbázishoz csak az Adatkezelő fér hozzá.</span><span data-mode="static">A weboldal titkosított (HTTPS) kapcsolaton érhető el. A beérkező leveleket és a foglalási adatokat az Adatkezelő jelszóval védett fiókban, csak a saját hozzáférésével kezeli.</span></p>
 
           <h3>6. Az érintett jogai</h3>
           <ul>
@@ -702,25 +712,27 @@
         <!-- ---------- ÁSZF ---------- -->
         <article data-legal="aszf">
           <h2 class="font-serif text-3xl text-forest">Általános Szerződési Feltételek</h2>
-          <p class="text-xs text-gray-500 mt-1">Hatályos: <span class="ph">[DÁTUM]</span></p>
+          <p class="text-xs text-gray-500 mt-1">Hatályos: <span class="ph">[KITÖLTENDŐ: DÁTUM]</span></p>
 
           <h3>1. A szolgáltató</h3>
           <p>A szolgáltató adatait az <button type="button" data-doc="impresszum" class="underline">Impresszum</button> tartalmazza.</p>
 
           <h3>2. A szerződés létrejötte</h3>
-          <p>A foglalás a weboldalon három lépésben történik (időpont és extrák, vendégadatok, fizetés). A szerződés a „Fizetési kötelezettséggel járó foglalás” gombra kattintást követő <strong>sikeres fizetéssel</strong> jön létre; erről a vendég azonnal e-mailes visszaigazolást kap. A szerződés elektronikus úton megkötött, nem iktatott szerződés, nyelve magyar. Az adatbeviteli hibák a fizetés előtt a „Vissza” gombbal javíthatók.</p>
+          <p data-mode="static">A weboldalon, e-mailben vagy telefonon ajánlatot lehet kérni; az ajánlatkérés fizetési kötelezettséggel nem jár. A szolgáltató e-mailben visszaigazolja a szabad időpontot és a végösszeget. A szerződés a szolgáltató e-mailes visszaigazolásával <span class="ph">[KITÖLTENDŐ: és az előleg beérkezésével]</span> jön létre. A szerződés elektronikus úton megkötött, nem iktatott szerződés, nyelve magyar. A weboldalon számolt ár a feltüntetett árlista szerinti bruttó ár; a fizetendő végösszeget a visszaigazolás tartalmazza.</p>
+          <p data-mode="server">A foglalás a weboldalon három lépésben történik (időpont és extrák, vendégadatok, fizetés). A szerződés a „Fizetési kötelezettséggel járó foglalás” gombra kattintást követő <strong>sikeres fizetéssel</strong> jön létre; erről a vendég azonnal e-mailes visszaigazolást kap. A szerződés elektronikus úton megkötött, nem iktatott szerződés, nyelve magyar. Az adatbeviteli hibák a fizetés előtt a „Vissza” gombbal javíthatók.</p>
 
           <h3>3. Árak és fizetés</h3>
           <ul>
-            <li>Minden feltüntetett ár <strong>bruttó ár forintban</strong> <span class="ph">[ÁFA-t tartalmaz / alanyi adómentes – PONTOSÍTANDÓ]</span>. A foglalás végösszege az idegenforgalmi adót (500 Ft/fő/éj, 18 év felett) is tartalmazza. Foglalási díj nincs.</li>
-            <li>Fizetési módok: bankkártya (teljes összeg), SZÉP-kártya (ha online elérhető), vagy 30% előleg bankkártyával és a fennmaradó összeg érkezéskor.</li>
-            <li>A fizetés idejére a rendszer az időpontot <span class="ph">[15]</span> percre zárolja; sikertelen fizetés esetén a foglalás nem jön létre.</li>
+            <li>Minden feltüntetett ár <strong>bruttó ár forintban</strong> <span class="ph">[KITÖLTENDŐ: ÁFA-t tartalmaz / alanyi adómentes – PONTOSÍTANDÓ]</span>. A foglalás végösszege az idegenforgalmi adót (500 Ft/fő/éj, 18 év felett) is tartalmazza. Foglalási díj nincs.</li>
+            <li data-mode="server">Fizetési módok: bankkártya (teljes összeg), SZÉP-kártya (ha online elérhető), vagy 30% előleg bankkártyával és a fennmaradó összeg érkezéskor.</li>
+            <li data-mode="server">A fizetés idejére a rendszer az időpontot <span class="ph">[KITÖLTENDŐ: 15]</span> percre zárolja; sikertelen fizetés esetén a foglalás nem jön létre.</li>
+            <li data-mode="static">Fizetési módok: <span class="ph">[KITÖLTENDŐ: pl. előleg banki átutalással, a fennmaradó összeg érkezéskor készpénzzel, bankkártyával vagy OTP, MBH, K&amp;H SZÉP-kártyával]</span>. A weboldalon online fizetés nincs.</li>
           </ul>
 
           <h3>4. Lemondási feltételek</h3>
           <ul>
-            <li><span class="ph">[Érkezés előtt 14 napig díjmentes lemondás, a befizetett összeg visszatérítésével – A TULAJDONOSSAL EGYEZTETENDŐ]</span></li>
-            <li><span class="ph">[14 napon belüli lemondás vagy meg nem jelenés esetén: … – A TULAJDONOSSAL EGYEZTETENDŐ]</span></li>
+            <li><span class="ph">[KITÖLTENDŐ: Érkezés előtt 14 napig díjmentes lemondás, a befizetett összeg visszatérítésével – A TULAJDONOSSAL EGYEZTETENDŐ]</span></li>
+            <li><span class="ph">[KITÖLTENDŐ: 14 napon belüli lemondás vagy meg nem jelenés esetén: … – A TULAJDONOSSAL EGYEZTETENDŐ]</span></li>
           </ul>
           <p><strong>Elállási jog:</strong> a 45/2014. (II. 26.) Korm. rendelet 29. § (1) bekezdés l) pontja alapján a meghatározott napra szóló szálláshely-szolgáltatásra kötött szerződés esetén a fogyasztót nem illeti meg a 14 napos indokolás nélküli elállási jog. A díjmentes lemondás lehetőségét a fenti lemondási feltételek biztosítják.</p>
 
@@ -733,12 +745,49 @@
           </ul>
 
           <h3>6. Panaszkezelés és vitarendezés</h3>
-          <p>Panaszát a <span class="ph">[E-MAIL]</span> címen, telefonon (+36 30 698 9110) vagy a helyszínen jelezheti. Az írásbeli panaszt 30 napon belül írásban megválaszoljuk (1997. évi CLV. törvény 17/A. §). Ha a panasz rendezése nem sikerül, a fogyasztó a lakóhelye szerint illetékes vagy a szolgáltató székhelye szerinti békéltető testülethez fordulhat: <span class="ph">[Heves Vármegyei Békéltető Testület, 3300 Eger, Hadnagy u. 6. – ELLENŐRIZENDŐ]</span>, valamint bírósághoz.</p>
+          <p>Panaszát a <span class="ph">[KITÖLTENDŐ: E-MAIL]</span> címen, telefonon (+36 30 698 9110) vagy a helyszínen jelezheti. Az írásbeli panaszt 30 napon belül írásban megválaszoljuk (1997. évi CLV. törvény 17/A. §). Ha a panasz rendezése nem sikerül, a fogyasztó a lakóhelye szerint illetékes vagy a szolgáltató székhelye szerinti békéltető testülethez fordulhat: <span class="ph">[KITÖLTENDŐ: Heves Vármegyei Békéltető Testület, 3300 Eger, Hadnagy u. 6. – ELLENŐRIZENDŐ]</span>, valamint bírósághoz.</p>
 
           <h3>7. Egyéb</h3>
           <p>A jelen ÁSZF-ben nem szabályozott kérdésekben a Polgári Törvénykönyv (2013. évi V. törvény), a fogyasztóvédelemről szóló 1997. évi CLV. törvény és a 45/2014. (II. 26.) Korm. rendelet rendelkezései az irányadók.</p>
         </article>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= AJÁNLATKÉRÉS (statikus mód) ======================= -->
+<div id="inqModal" class="hidden fixed inset-0 z-[90]" role="dialog" aria-modal="true" aria-labelledby="inqTitle">
+  <div class="absolute inset-0 bg-forest-800/70 backdrop-blur-sm" data-close="inq"></div>
+  <div class="relative h-full w-full flex items-end sm:items-center justify-center sm:p-5">
+    <div class="modal-in bg-white w-full sm:max-w-2xl rounded-t-[32px] sm:rounded-[32px] shadow-soft max-h-[94vh] flex flex-col">
+      <div class="flex items-start justify-between gap-4 px-6 sm:px-8 pt-6 pb-4 border-b border-forest/10">
+        <div><p class="eyebrow text-terra">Közvetlen ajánlatkérés · 0% jutalék</p><h2 id="inqTitle" class="font-serif text-3xl sm:text-4xl text-forest mt-2">Kérj <em>ajánlatot</em></h2></div>
+        <button type="button" class="w-11 h-11 shrink-0 rounded-full border border-forest/15 hover:bg-sand grid place-items-center" data-close="inq" aria-label="Bezárás"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="inqForm" class="overflow-y-auto thin-scroll px-6 sm:px-8 py-6" novalidate>
+        <div class="grid grid-cols-2 gap-4">
+          <label class="block col-span-2"><span class="text-sm font-semibold text-gray-700">Szállás *</span><select id="iApt" class="mt-1.5 w-full bg-sand border border-forest/10 rounded-2xl px-4 py-3 outline-none focus:border-forest focus:bg-white focus:ring-4 focus:ring-forest/10 transition"></select></label>
+          <label class="block"><span class="text-sm font-semibold text-gray-700">Érkezés *</span><input id="iCi" type="date" required class="mt-1.5 w-full min-w-0 bg-sand border border-forest/10 rounded-2xl px-4 py-3 outline-none focus:border-forest focus:bg-white focus:ring-4 focus:ring-forest/10 transition"></label>
+          <label class="block"><span class="text-sm font-semibold text-gray-700">Távozás *</span><input id="iCo" type="date" required class="mt-1.5 w-full min-w-0 bg-sand border border-forest/10 rounded-2xl px-4 py-3 outline-none focus:border-forest focus:bg-white focus:ring-4 focus:ring-forest/10 transition"></label>
+          <label class="block"><span class="text-sm font-semibold text-gray-700">Felnőtt</span><input id="iAd" type="number" min="1" max="16" value="2" class="mt-1.5 w-full bg-sand border border-forest/10 rounded-2xl px-4 py-3 outline-none focus:border-forest focus:bg-white focus:ring-4 focus:ring-forest/10 transition"></label>
+          <label class="block"><span class="text-sm font-semibold text-gray-700">Gyermek</span><input id="iCh" type="number" min="0" max="15" value="0" class="mt-1.5 w-full bg-sand border border-forest/10 rounded-2xl px-4 py-3 outline-none focus:border-forest focus:bg-white focus:ring-4 focus:ring-forest/10 transition"></label>
+        </div>
+        <div id="iQuote" class="mt-4" aria-live="polite"></div>
+        <div class="grid sm:grid-cols-2 gap-4 mt-5">
+          <label class="block sm:col-span-2"><span class="text-sm font-semibold text-gray-700">Név *</span><input id="iName" type="text" autocomplete="name" required placeholder="pl. Kovács Anna" class="mt-1.5 w-full bg-sand border border-forest/10 rounded-2xl px-4 py-3 outline-none focus:border-forest focus:bg-white focus:ring-4 focus:ring-forest/10 transition"></label>
+          <label class="block"><span class="text-sm font-semibold text-gray-700">E-mail cím *</span><input id="iEmail" type="email" autocomplete="email" required placeholder="nev@pelda.hu" class="mt-1.5 w-full bg-sand border border-forest/10 rounded-2xl px-4 py-3 outline-none focus:border-forest focus:bg-white focus:ring-4 focus:ring-forest/10 transition"></label>
+          <label class="block"><span class="text-sm font-semibold text-gray-700">Telefonszám</span><input id="iPhone" type="tel" autocomplete="tel" placeholder="+36 30 123 4567" class="mt-1.5 w-full bg-sand border border-forest/10 rounded-2xl px-4 py-3 outline-none focus:border-forest focus:bg-white focus:ring-4 focus:ring-forest/10 transition"></label>
+          <label class="block sm:col-span-2"><span class="text-sm font-semibold text-gray-700">Üzenet, kérés</span><textarea id="iMsg" rows="3" placeholder="pl. kemencés vacsorát is kérnénk, kutyával érkezünk…" class="mt-1.5 w-full bg-sand border border-forest/10 rounded-2xl px-4 py-3 outline-none focus:border-forest focus:bg-white focus:ring-4 focus:ring-forest/10 transition"></textarea></label>
+        </div>
+        <label class="flex items-start gap-3 text-sm text-gray-600 cursor-pointer mt-5"><input id="iPrivacy" type="checkbox" required class="mt-0.5 w-5 h-5 shrink-0 accent-[#1E3A2F]"><span>Elolvastam és elfogadom az <button type="button" data-doc="adatkezeles" class="text-forest font-semibold underline">Adatkezelési tájékoztatót</button>, és hozzájárulok, hogy a megadott adataimat az ajánlatkérésem megválaszolása céljából kezeljétek. *</span></label>
+        <p id="iErr" class="text-sm text-red-600 font-semibold mt-3" role="alert"></p>
+        <p class="text-xs text-gray-500 mt-3 leading-relaxed">A küldés gomb a saját levelezőprogramodban nyit meg egy előre kitöltött e-mailt – a weboldal az adataidat nem tárolja. Az ajánlatkérés fizetési kötelezettséggel nem jár; a foglalás feltételeit az <button type="button" data-doc="aszf" class="underline">ÁSZF</button> tartalmazza.</p>
+        <div id="iDone" class="hidden mt-4 rounded-2xl bg-emerald-50 border border-emerald-600/15 p-4 text-sm text-emerald-800"></div>
+        <div class="grid sm:grid-cols-[1fr_auto] gap-2.5 mt-5">
+          <button type="submit" class="bg-terra hover:bg-terra-600 text-white font-semibold py-4 px-6 rounded-full shadow-lg shadow-terra/25 transition hover:-translate-y-0.5"><i class="fa-regular fa-paper-plane mr-2"></i>Ajánlatkérés elküldése</button>
+          <a href="tel:+36306989110" class="flex items-center justify-center gap-2 border border-forest/15 hover:border-forest text-forest font-semibold py-4 px-6 rounded-full"><i class="fa-solid fa-phone"></i> Hívás</a>
+        </div>
+      </form>
     </div>
   </div>
 </div>
@@ -821,6 +870,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const SRC = f => window.IMG_SRC(f);
+  const STATIC = !!window.SITE_STATIC;   // GitHub Pages: nincs szerver → ajánlatkérés azonnali foglalás helyett
   const pad = n => String(n).padStart(2, '0');
   const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const parseYmd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -850,7 +900,7 @@
     const kill = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); };
     el.querySelector('button').onclick = kill; $('#toasts').appendChild(el); setTimeout(kill, 5200);
   }
-  const MODALS = ['#bkModal', '#calModal', '#lightbox', '#qvModal', '#legalModal'];
+  const MODALS = ['#bkModal', '#calModal', '#lightbox', '#qvModal', '#legalModal', '#inqModal'];
   const lockScroll = () => document.body.classList.add('modal-open');
   const unlockScroll = () => { if (MODALS.every(s => $(s).classList.contains('hidden'))) document.body.classList.remove('modal-open'); };
 
@@ -924,7 +974,7 @@
   const observeReveals = () => $$('.reveal:not(.in)').forEach(el => io.observe(el));
 
   // Futó előnysáv
-  const MARQUEE = ['0% jutalék', 'Azonnali visszaigazolás', 'Búbos kemence', 'Szalajka-völgy 10 perc séta', 'SZÉP-kártya', 'Kutyabarát', 'Max. 16 fő', 'Ingyenes parkolás'];
+  const MARQUEE = ['0% jutalék', STATIC ? 'Személyes vendéglátás' : 'Azonnali visszaigazolás', 'Búbos kemence', 'Szalajka-völgy 10 perc séta', 'SZÉP-kártya', 'Kutyabarát', 'Max. 16 fő', 'Ingyenes parkolás'];
   const mq = MARQUEE.map(t => `<span class="flex items-center gap-12"><span class="font-serif italic text-lg">${t}</span><i class="fa-solid fa-fire-flame-curved text-gold/60 text-xs"></i></span>`).join('');
   $('#marqueeA').innerHTML = mq; $('#marqueeB').innerHTML = mq;
 
@@ -991,19 +1041,21 @@
     const err = dateError(search.ci, search.co); if (err) return toast(err, 'error');
     await runSearch(false);
     const free = APTS.filter(a => quotes[a.id]?.available);
+    if (STATIC) return openInquiry(recommend());
     if (free.length) openBooking(recommend()); else $('#apartmanok').scrollIntoView({ behavior: 'smooth' });
   };
 
   async function runSearch(scroll) {
     search.done = true;
     renderSearchSummary();
-    $$('[id^="price-"]').forEach(b => b.innerHTML = '<div class="rounded-2xl border border-forest/10 p-4 text-gray-500 text-sm"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Élő ár és elérhetőség…</div>');
+    $$('[id^="price-"]').forEach(b => b.innerHTML = '<div class="rounded-2xl border border-forest/10 p-4 text-gray-500 text-sm"><i class="fa-solid fa-spinner fa-spin mr-2"></i>' + (STATIC ? 'Ár számítása…' : 'Élő ár és elérhetőség…') + '</div>');
     if (scroll) $('#apartmanok').scrollIntoView({ behavior: 'smooth' });
     await Promise.all(APTS.map(async a => {
       try { quotes[a.id] = await api('/api/quote', { method: 'POST', body: { apartment_id: a.id, checkin: search.ci, checkout: search.co, adults: search.adults, children: search.children } }); }
       catch (e) { quotes[a.id] = { error: e.message }; }
       renderPriceBox(a.id);
     }));
+    if (STATIC) { toast('Az árak frissültek – kérj ajánlatot a kiválasztott időszakra!', 'success'); renderMobileBar(); return; }
     const free = APTS.filter(a => quotes[a.id] && quotes[a.id].available);
     if (free.length) toast(`<strong>${free.length} ajánlat szabad</strong> a kiválasztott időszakra.`, 'success');
     else toast('Erre az időszakra nincs megfelelő szabad apartman – nézd meg a naptárat!', 'error');
@@ -1047,8 +1099,8 @@
         <div id="price-${a.id}" class="mt-6"></div>
         <div class="grid grid-cols-2 gap-2.5 mt-5 md:mt-auto md:pt-5">
           <button class="qv-btn flex items-center justify-center gap-2 border border-forest/15 hover:border-forest text-forest font-semibold py-3.5 rounded-full text-sm transition" data-apt="${a.id}"><i class="fa-regular fa-eye"></i> Részletek és alaprajz</button>
-          <button class="book-btn flex items-center justify-center gap-2 bg-terra hover:bg-terra-600 text-white font-semibold py-3.5 rounded-full text-sm shadow-lg shadow-terra/25 transition" data-apt="${a.id}">Azonnali foglalás</button>
-          <button class="open-cal col-span-2 text-sm font-semibold text-forest/80 hover:text-terra py-1.5" data-apt="${a.id}"><i class="fa-regular fa-calendar mr-1.5"></i>Foglaltsági naptár megtekintése</button>
+          <button class="book-btn flex items-center justify-center gap-2 bg-terra hover:bg-terra-600 text-white font-semibold py-3.5 rounded-full text-sm shadow-lg shadow-terra/25 transition" data-apt="${a.id}">${STATIC ? 'Ajánlatot kérek' : 'Azonnali foglalás'}</button>
+          <button class="open-cal ${STATIC ? 'hidden' : ''} col-span-2 text-sm font-semibold text-forest/80 hover:text-terra py-1.5" data-apt="${a.id}"><i class="fa-regular fa-calendar mr-1.5"></i>Foglaltsági naptár megtekintése</button>
         </div>
       </div></article>`;
   }
@@ -1083,6 +1135,10 @@
       return;
     }
     if (q.error) { box.innerHTML = `<div class="bg-gold-50 rounded-2xl p-4 border border-gold/30 text-[#8a5a2b] text-sm font-semibold"><i class="fa-solid fa-circle-info mr-2"></i>${esc(q.error)}</div>`; return; }
+    if (STATIC) { box.innerHTML = `<div class="rounded-2xl p-4 sm:p-5 bg-sand border border-forest/10 fade-in">
+      <p class="text-forest font-semibold text-sm">${fmtShort(q.checkin)} – ${fmtShort(q.checkout)} · ${q.nights} éj · ${q.guests} vendég</p>
+      <p class="font-serif text-3xl text-forest mt-2">${ft(q.total)}</p>
+      <p class="text-xs text-gray-500 mt-0.5">Bruttó végösszeg az árlista szerint, IFA-val. A szabad időpontot az ajánlatkérésre válaszolva visszaigazoljuk.</p></div>`; return; }
     if (!q.available) { box.innerHTML = `<div class="bg-red-50 rounded-2xl p-4 border border-red-100"><p class="font-semibold text-red-700 text-sm"><i class="fa-solid fa-calendar-xmark mr-2"></i>Erre az időszakra már foglalt.</p><p class="text-xs text-gray-600 mt-1">Nézd meg a naptárat a legközelebbi szabad napokért!</p></div>`; return; }
     box.innerHTML = `<div class="rounded-2xl p-4 sm:p-5 bg-emerald-50/60 border border-emerald-600/15 fade-in">
       <div class="flex flex-wrap items-center justify-between gap-2"><p class="text-emerald-700 font-semibold text-sm flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Szabad · ${fmtShort(q.checkin)} – ${fmtShort(q.checkout)} · ${q.nights} éj</p>
@@ -1094,7 +1150,7 @@
     if (!APTS.length) return;
     const min = Math.min(...APTS.map(a => a.base_price));
     const free = search.done ? APTS.filter(a => quotes[a.id]?.available).map(a => quotes[a.id]) : [];
-    if (free.length) { const best = free.sort((x, y) => x.total - y.total)[0]; $('#mbTop').textContent = `${fmtShort(search.ci)} – ${fmtShort(search.co)} · szabad`; $('#mbPrice').textContent = `${ft(best.total)}-tól`; }
+    if (free.length) { const best = free.sort((x, y) => x.total - y.total)[0]; $('#mbTop').textContent = `${fmtShort(search.ci)} – ${fmtShort(search.co)} · ${STATIC ? 'ár' : 'szabad'}`; $('#mbPrice').textContent = `${ft(best.total)}-tól`; }
     else $('#mbPrice').innerHTML = `${ft(min)} <span class="text-xs font-sans text-gray-500">/ éj-től</span>`;
   }
   function recommend() {
@@ -1128,8 +1184,8 @@
         <div class="bg-white rounded-2xl p-3 border border-forest/10"><div class="grid gap-1.5" style="grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(4,40px)">${rooms}</div>
           <div class="mt-1.5 border border-dashed border-emerald-500/50 bg-emerald-50 rounded-xl py-2 text-center text-xs font-semibold text-emerald-800">${c.planExtra}</div></div>
         <div class="grid grid-cols-2 gap-2.5 mt-7">
-          <button class="qv-cal border border-forest/15 hover:border-forest text-forest font-semibold py-3.5 rounded-full text-sm" data-apt="${id}"><i class="fa-regular fa-calendar mr-1.5"></i>Naptár</button>
-          <button class="qv-book bg-terra hover:bg-terra-600 text-white font-semibold py-3.5 rounded-full text-sm shadow-lg shadow-terra/25" data-apt="${id}">Azonnali foglalás</button>
+          <button class="qv-cal ${STATIC ? 'hidden' : ''} border border-forest/15 hover:border-forest text-forest font-semibold py-3.5 rounded-full text-sm" data-apt="${id}"><i class="fa-regular fa-calendar mr-1.5"></i>Naptár</button>
+          <button class="qv-book bg-terra hover:bg-terra-600 text-white font-semibold py-3.5 rounded-full text-sm shadow-lg shadow-terra/25 ${STATIC ? 'col-span-2' : ''}" data-apt="${id}">${STATIC ? 'Ajánlatot kérek' : 'Azonnali foglalás'}</button>
         </div>
       </div></div>`;
     const go = initGallery($('#qvBody .gallery'));
@@ -1193,6 +1249,7 @@
     if (!$('#lightbox').classList.contains('hidden')) { if (e.key === 'Escape') closeLightbox(); if (e.key === 'ArrowLeft') lbGo(lbI - 1); if (e.key === 'ArrowRight') lbGo(lbI + 1); return; }
     if (e.key !== 'Escape') return;
     if (!$('#legalModal').classList.contains('hidden')) return closeLegal();
+    if (!$('#inqModal').classList.contains('hidden')) return closeInquiry();
     if (!$('#calModal').classList.contains('hidden')) closeCalendar();
     else if (!$('#qvModal').classList.contains('hidden')) closeQuickView();
     else if (!$('#bkModal').classList.contains('hidden')) closeBooking();
@@ -1201,6 +1258,7 @@
   /* ================= FOGLALTSÁGI NAPTÁR ================= */
   const cal = { apt: 'prem', month: new Date(t0.getFullYear(), t0.getMonth(), 1), s: null, e: null, booked: new Set() };
   async function openCalendar(id) {
+    if (STATIC) return openInquiry(id);
     cal.apt = id; cal.s = null; cal.e = null; cal.month = new Date(parseYmd(search.ci).getFullYear(), parseYmd(search.ci).getMonth(), 1);
     $('#calModal').classList.remove('hidden'); lockScroll(); await loadCal();
   }
@@ -1257,6 +1315,7 @@
   const bk = { apt: null, step: 1, ci: null, co: null, adults: 2, children: 0, extras: { oven: false, ac: false, pets: 0, bikes: 0 },
     guest: { name: '', email: '', phone: '', zip: '', city: '', address: '', arrival: '15:00–16:00', note: '' }, terms: false, privacy: false, method: 'card', quote: null, quoteErr: null, result: null, busy: false };
   function openBooking(id) {
+    if (STATIC) return openInquiry(id);
     Object.assign(bk, { apt: id, step: 1, ci: search.ci, co: search.co, adults: search.adults, children: search.children, extras: { oven: false, ac: false, pets: 0, bikes: 0 }, method: CONFIG.methods[0], quote: null, quoteErr: null, result: null });
     const a = aptById(id); if (bk.adults + bk.children > a.max_guests) { bk.children = Math.max(0, Math.min(bk.children, a.max_guests - 1)); bk.adults = Math.min(bk.adults, a.max_guests - bk.children); }
     $('#bkModal').classList.remove('hidden'); lockScroll(); renderBooking(); refreshQuote();
@@ -1532,6 +1591,50 @@
   // Bármely [data-doc] gomb megnyitja a dokumentumot – a foglalási ablak fölött is, az űrlapadatok megmaradnak
   document.addEventListener('click', e => { const t = e.target.closest('[data-doc]'); if (t) { e.preventDefault(); openLegal(t.dataset.doc); } });
   $$('#legalModal [data-close="legal"]').forEach(el => el.onclick = closeLegal);
+
+  /* ================= AJÁNLATKÉRÉS (statikus mód) ================= */
+  // Az űrlap nem küld adatot szerverre: a vendég saját levelezőprogramjában nyit meg egy előre kitöltött e-mailt (mailto).
+  const inq = { quote: null };
+  function openInquiry(id) {
+    $('#iApt').innerHTML = APTS.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
+    $('#iApt').value = id || recommend();
+    ['#iCi', '#iCo'].forEach(s => $(s).min = todayStr);
+    $('#iCi').value = search.ci || ''; $('#iCo').value = search.co || '';
+    $('#iAd').value = search.adults; $('#iCh').value = search.children;
+    $('#iErr').textContent = ''; $('#iDone').classList.add('hidden');
+    $('#inqModal').classList.remove('hidden'); lockScroll(); inqQuote();
+  }
+  function closeInquiry() { $('#inqModal').classList.add('hidden'); unlockScroll(); }
+  $$('#inqModal [data-close="inq"]').forEach(el => el.onclick = closeInquiry);
+  async function inqQuote() {
+    const box = $('#iQuote'); inq.quote = null;
+    const body = { apartment_id: $('#iApt').value, checkin: $('#iCi').value, checkout: $('#iCo').value, adults: +$('#iAd').value || 1, children: +$('#iCh').value || 0 };
+    if (!body.checkin || !body.checkout) { box.innerHTML = '<p class="text-sm text-gray-500"><i class="fa-regular fa-calendar mr-1.5"></i>Add meg a dátumokat – kiszámoljuk a végösszeget.</p>'; return; }
+    try {
+      const q = await api('/api/quote', { method: 'POST', body }); inq.quote = q;
+      box.innerHTML = `<div class="rounded-2xl bg-sand border border-forest/10 p-4"><p class="text-xs uppercase tracking-[.2em] font-bold text-gray-500">Végösszeg az árlista szerint</p><p class="font-serif text-3xl text-forest mt-1">${ft(q.total)}</p><p class="text-xs text-gray-500 mt-0.5">${q.nights} éj · ${q.guests} vendég · bruttó, IFA-val. A szabad időpontot e-mailben visszaigazoljuk.</p></div>`;
+    } catch (e) { box.innerHTML = `<p class="text-sm text-[#8a5a2b] font-semibold"><i class="fa-solid fa-circle-info mr-1.5"></i>${esc(e.message)}</p>`; }
+  }
+  ['#iApt', '#iCi', '#iCo', '#iAd', '#iCh'].forEach(s => $(s).addEventListener('change', inqQuote));
+  $('#inqForm').onsubmit = e => {
+    e.preventDefault();
+    const v = s => $(s).value.trim(), errs = [];
+    if (v('#iName').length < 3) errs.push('Add meg a neved.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v('#iEmail'))) errs.push('Adj meg érvényes e-mail címet.');
+    if (!v('#iCi') || !v('#iCo') || v('#iCo') <= v('#iCi')) errs.push('Add meg az érkezés és a távozás dátumát.');
+    if (!$('#iPrivacy').checked) errs.push('Az ajánlatkéréshez el kell fogadnod az Adatkezelési tájékoztatót.');
+    if (errs.length) { $('#iErr').textContent = errs.join(' '); return; }
+    const to = window.SITE_EMAIL || '';
+    if (!/^[^\s@]+@[^\s@]+$/.test(to)) { $('#iErr').textContent = 'Az e-mailes ajánlatkérés még nincs beállítva – kérjük, hívj minket: +36 30 698 9110.'; return; }
+    $('#iErr').textContent = '';
+    const a = aptById(v('#iApt')), q = inq.quote;
+    const text = [`Szállás: ${a.name}`, `Érkezés: ${v('#iCi')}`, `Távozás: ${v('#iCo')}`, `Vendégek: ${v('#iAd')} felnőtt, ${v('#iCh')} gyermek`,
+      q ? `Végösszeg az árlista szerint: ${ft(q.total)} (bruttó, IFA-val)` : '', '', `Név: ${v('#iName')}`, `E-mail: ${v('#iEmail')}`, `Telefon: ${v('#iPhone') || '–'}`,
+      '', v('#iMsg'), '', '(Az Adatkezelési tájékoztatót elolvastam és elfogadtam.)'].join('\n');
+    location.href = `mailto:${to}?subject=${encodeURIComponent(`Ajánlatkérés – ${a.short_name || a.name}, ${v('#iCi')}`)}&body=${encodeURIComponent(text)}`;
+    $('#iDone').innerHTML = `<i class="fa-solid fa-check mr-1.5"></i>Megnyílt a levelezőprogramod? Küldd el a levelet, és hamarosan válaszolunk. Ha nem nyílt meg, írj a(z) <a class="underline font-semibold" href="mailto:${esc(to)}">${esc(to)}</a> címre, vagy hívj: +36 30 698 9110.`;
+    $('#iDone').classList.remove('hidden');
+  };
 
   /* ================= SÜTI-HOZZÁJÁRULÁS + GOOGLE TÉRKÉP ================= */
   const CK = 'szka_consent_v1';
