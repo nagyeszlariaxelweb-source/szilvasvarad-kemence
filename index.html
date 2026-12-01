@@ -625,7 +625,7 @@
           <button type="button" class="legal-tab text-xs font-semibold px-3.5 py-2 rounded-full border" data-doc="adatkezeles">Adatkezelés</button>
           <button type="button" class="legal-tab text-xs font-semibold px-3.5 py-2 rounded-full border" data-doc="aszf">ÁSZF</button>
         </div>
-        <button type="button" class="w-11 h-11 shrink-0 rounded-full border border-forest/15 hover:bg-white grid place-items-center" data-close="legal" aria-label="Bezárás"><i class="fa-solid fa-xmark"></i></button>
+        <div class="flex items-center gap-2 shrink-0"><button type="button" id="legalPrint" class="w-11 h-11 rounded-full border border-forest/15 hover:bg-white grid place-items-center" aria-label="Nyomtatás vagy mentés PDF-be" title="Nyomtatás / mentés PDF-be"><i class="fa-solid fa-print"></i></button><button type="button" class="w-11 h-11 shrink-0 rounded-full border border-forest/15 hover:bg-white grid place-items-center" data-close="legal" aria-label="Bezárás"><i class="fa-solid fa-xmark"></i></button></div>
       </div>
       <div id="legalBody" class="legal overflow-y-auto thin-scroll px-6 sm:px-8 py-6">
 
@@ -660,9 +660,11 @@
           <h3>2. Kezelt adatok, célok, jogalapok és időtartamok</h3>
           <table>
             <tr><th>Adatkezelés</th><th>Kezelt adatok</th><th>Jogalap</th><th>Időtartam</th></tr>
-            <tr><td>Online foglalás, a szálláshely-szolgáltatási szerződés teljesítése</td><td>név, e-mail, telefonszám, számlázási cím, érkezés/távozás, létszám, várható érkezési idő, megjegyzés, extrák, fizetési mód és állapot</td><td>GDPR 6. cikk (1) b) – szerződés teljesítése</td><td>a szerződés teljesítésétől számított 5 év (Ptk. 6:22. § általános elévülés)</td></tr>
+            <tr><td>Online foglalás, a szálláshely-szolgáltatási szerződés teljesítése</td><td>név, e-mail, telefonszám, számlázási cím, érkezés/távozás, létszám, várható érkezési idő, megjegyzés, extrák, fizetési mód és állapot</td><td>GDPR 6. cikk (1) b) – szerződés teljesítése</td><td>a szerződés teljesítésétől számított 5 év (Ptk. 6:22. § általános elévülés), ezt követően automatikusan töröljük</td></tr>
+            <tr><td>Az ÁSZF és a tájékoztató elfogadásának igazolása</td><td>az elfogadás időpontja, a dokumentumok verziója, foglalási azonosító</td><td>GDPR 6. cikk (1) c) és f) – a szerződéskötés és a tájékoztatás igazolása</td><td>a foglalási adatokkal együtt, 5 év</td></tr>
+            <tr><td>Félbehagyott (ki nem fizetett) foglalási kísérlet</td><td>a foglalási űrlapon megadott adatok</td><td>GDPR 6. cikk (1) b) – szerződéskötést megelőző lépések</td><td>30 nap, ezt követően automatikusan töröljük</td></tr>
             <tr><td>Számlázás, könyvvitel</td><td>név, számlázási cím, összeg, a számla adatai</td><td>GDPR 6. cikk (1) c) – jogi kötelezettség</td><td>8 év (2000. évi C. törvény 169. §)</td></tr>
-            <tr><td>Vendégnyilvántartás érkezéskor</td><td>a turisztikai törvényben előírt adatok (pl. név, okmányazonosító)</td><td>GDPR 6. cikk (1) c) – 2016. évi CLVI. törvény 9/H. §</td><td>a törvényben előírt ideig</td></tr>
+            <tr><td>Vendégnyilvántartás érkezéskor</td><td>a turisztikai törvényben előírt adatok (pl. név, okmányazonosító) – a szálláshely-kezelő szoftverben és a VIZA tárhelyen, nem a weboldalon</td><td>GDPR 6. cikk (1) c) – 2016. évi CLVI. törvény 9/H. §</td><td>a törvényben előírt ideig</td></tr>
             <tr><td>Telefonos / e-mailes megkeresés, ajánlat</td><td>név, elérhetőség, az üzenet tartalma</td><td>GDPR 6. cikk (1) b) – szerződéskötést megelőző lépések</td><td>a megkeresés lezárásától 1 év, foglalás esetén a foglalás szerinti ideig</td></tr>
             <tr><td>Weboldal biztonságos működése (szervernapló)</td><td>IP-cím, időpont, megtekintett oldal, böngésző típusa</td><td>GDPR 6. cikk (1) f) – jogos érdek (informatikai biztonság)</td><td><span class="ph">[30 nap – a tárhely beállítása szerint ELLENŐRIZENDŐ]</span></td></tr>
             <tr><td>Google Térkép betöltése</td><td>IP-cím, böngészőadatok, Google-sütik</td><td>GDPR 6. cikk (1) a) – hozzájárulás (Eht. 155. § (4))</td><td>a hozzájárulás visszavonásáig</td></tr>
@@ -1512,7 +1514,21 @@
     $$('.legal-tab').forEach(t => t.className = `legal-tab text-xs font-semibold px-3.5 py-2 rounded-full border transition ${t.dataset.doc === doc ? 'bg-forest text-white border-forest' : 'border-forest/15 text-gray-600 hover:border-forest'}`);
     $('#legalModal').classList.remove('hidden'); lockScroll(); $('#legalBody').scrollTop = 0;
   }
-  function closeLegal() { $('#legalModal').classList.add('hidden'); unlockScroll(); }
+  const LEGAL_DOCS = ['impresszum', 'adatkezeles', 'aszf'];
+  function closeLegal() {
+    $('#legalModal').classList.add('hidden'); unlockScroll();
+    if (LEGAL_DOCS.includes(location.hash.slice(1))) history.replaceState(null, '', location.pathname + location.search);
+  }
+  // Közvetlen link a dokumentumokra (pl. e-mailből vagy a Booking.com adatlapról): /#aszf, /#adatkezeles, /#impresszum
+  const hashDoc = () => { const d = location.hash.slice(1); if (LEGAL_DOCS.includes(d)) openLegal(d); };
+  window.addEventListener('hashchange', hashDoc); hashDoc();
+  // Nyomtatás / mentés PDF-be (a vendég tartós adathordozón megőrizheti)
+  $('#legalPrint').onclick = () => {
+    const art = $('#legalBody [data-legal]:not(.hidden)'); if (!art) return;
+    const w = window.open('', '_blank'); if (!w) return window.print();
+    w.document.write(`<!doctype html><html lang="hu"><head><meta charset="utf-8"><title>${art.querySelector('h2').textContent} – Szilvásváradi Kemencés Apartmanok</title><style>body{font:14px/1.6 Georgia,serif;color:#111;max-width:760px;margin:32px auto;padding:0 20px}h2{font-size:26px}h3{font-size:18px;margin-top:24px}table{width:100%;border-collapse:collapse;margin:12px 0}th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;vertical-align:top;font-size:13px}button{all:unset}.ph{background:#fff3b0}</style></head><body><p style="font-size:12px;color:#555">Szilvásváradi Kemencés Apartmanok · 3348 Szilvásvárad, Park utca 21. · Nyomtatva: ${new Date().toLocaleString('hu-HU')}</p>${art.innerHTML}</body></html>`);
+    w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
+  };
   // Bármely [data-doc] gomb megnyitja a dokumentumot – a foglalási ablak fölött is, az űrlapadatok megmaradnak
   document.addEventListener('click', e => { const t = e.target.closest('[data-doc]'); if (t) { e.preventDefault(); openLegal(t.dataset.doc); } });
   $$('#legalModal [data-close="legal"]').forEach(el => el.onclick = closeLegal);
